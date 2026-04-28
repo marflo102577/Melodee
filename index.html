@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Melody Transposer</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#101114">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+body { margin:0; padding:18px; background:#101114; color:#f5f5f5; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif; }
+.app { max-width:860px; margin:0 auto; }
+.card { background:#1a1c22; border:1px solid #323641; border-radius:16px; padding:16px; margin:14px 0; }
+h1 { margin-bottom:6px; } h2 { font-size:20px; margin:0 0 10px; }
+.small { color:#b8bcc8; line-height:1.4; font-size:14px; }
+label { display:block; font-weight:700; margin:12px 0 6px; }
+select, textarea, input { width:100%; box-sizing:border-box; border-radius:12px; border:1px solid #323641; background:#111319; color:#f5f5f5; font-size:17px; padding:12px; }
+textarea { min-height:105px; }
+button { width:100%; border:0; border-radius:12px; padding:13px; margin-top:10px; font-size:16px; font-weight:800; background:#8ec5ff; color:#0a0d12; }
+.secondary { background:#c9f27c; } .dark { background:#222632; color:#f5f5f5; border:1px solid #323641; } .danger { background:#ff9b9b; color:#0a0d12; }
+.grid { display:grid; grid-template-columns:1fr; gap:10px; }
+@media(min-width:650px) { .grid.two { grid-template-columns:1fr 1fr; } .grid.three { grid-template-columns:1fr 1fr 1fr; } }
+.keygrid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+.keyBtn { background:#111319; color:#fff; border:1px solid #323641; padding:10px; margin:0; }
+.keyBtn.active { background:#8ec5ff; color:#0a0d12; }
+.output { background:#0f1218; border:1px solid #323641; border-radius:12px; padding:14px; min-height:54px; font-size:20px; line-height:1.5; white-space:pre-wrap; }
+.error { color:#ff9b9b; margin-top:10px; }
+.status { color:#c9f27c; font-size:14px; margin-top:10px; }
+.debug { color:#b8bcc8; font-size:13px; margin-top:10px; line-height:1.4; }
+.savedItem { background:#0f1218; border:1px solid #323641; border-radius:12px; padding:12px; margin-top:10px; }
+.savedTitle { font-weight:800; margin-bottom:5px; } .savedMeta { color:#b8bcc8; font-size:13px; margin-bottom:8px; } .savedMelody { line-height:1.4; }
+.savedActions { display:grid; grid-template-columns:1fr 1fr; gap:8px; } .savedActions button { margin-top:8px; padding:10px; font-size:14px; }
+.fretWrap { overflow-x:auto; border:1px solid #323641; border-radius:12px; }
+.fretboard { min-width:850px; }
+.stringRow { display:grid; grid-template-columns:80px repeat(13, 58px); align-items:center; border-bottom:1px solid #323641; min-height:46px; }
+.stringRow:last-child { border-bottom:0; }
+.stringName { color:#b8bcc8; font-weight:700; padding-left:10px; }
+.fret { min-height:46px; border-left:1px solid #323641; display:flex; align-items:center; justify-content:center; font-size:13px; }
+.fret.hit { background:#8ec5ff; color:#0a0d12; font-weight:900; }
+.fret.header, .stringName.header { background:#111319; color:#b8bcc8; min-height:34px; font-size:12px; }
+.noteChip { display:inline-block; padding:4px 7px; border-radius:999px; background:#c9f27c; color:#0a0d12; font-weight:900; margin:2px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Melody Transposer</h1>
+  <p class="small">Version 7: save melodic ideas + guitar fretboard positions.</p>
+
+  <div class="card"><div id="status" class="status">JavaScript status: not running yet</div></div>
+
+  <div class="card">
+    <div class="grid two">
+      <div><label for="fromKey">Original key</label><select id="fromKey"><option value="C">C</option>
+<option value="C#">C#</option>
+<option value="Db">Db</option>
+<option value="D">D</option>
+<option value="Eb">Eb</option>
+<option value="E">E</option>
+<option value="F">F</option>
+<option value="F#">F#</option>
+<option value="Gb">Gb</option>
+<option value="G">G</option>
+<option value="Ab">Ab</option>
+<option value="A">A</option>
+<option value="Bb">Bb</option>
+<option value="B">B</option></select></div>
+      <div><label for="toKey">Transpose to</label><select id="toKey"><option value="C">C</option>
+<option value="C#">C#</option>
+<option value="Db">Db</option>
+<option value="D">D</option>
+<option value="Eb">Eb</option>
+<option value="E">E</option>
+<option value="F">F</option>
+<option value="F#">F#</option>
+<option value="Gb">Gb</option>
+<option value="G">G</option>
+<option value="Ab">Ab</option>
+<option value="A">A</option>
+<option value="Bb">Bb</option>
+<option value="B">B</option></select></div>
+    </div>
+
+    <label>Quick target key list</label>
+    <div class="keygrid"><button type="button" class="keyBtn" data-target="C">C</button>
+<button type="button" class="keyBtn" data-target="C#">C#</button>
+<button type="button" class="keyBtn" data-target="D">D</button>
+<button type="button" class="keyBtn" data-target="D#">D#</button>
+<button type="button" class="keyBtn" data-target="E">E</button>
+<button type="button" class="keyBtn" data-target="F">F</button>
+<button type="button" class="keyBtn" data-target="F#">F#</button>
+<button type="button" class="keyBtn" data-target="G">G</button>
+<button type="button" class="keyBtn" data-target="G#">G#</button>
+<button type="button" class="keyBtn" data-target="A">A</button>
+<button type="button" class="keyBtn" data-target="A#">A#</button>
+<button type="button" class="keyBtn" data-target="B">B</button></div>
+
+    <div class="grid two">
+      <div><label for="quality">Key quality</label><select id="quality"><option value="major">Major</option><option value="minor">Minor</option></select></div>
+      <div><label for="chord">Chord in the key</label><select id="chord"><option>I</option><option>ii</option><option>iii</option><option>IV</option><option>V</option><option>vi</option><option>vii°</option></select></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <label for="ideaName">Idea name</label>
+    <input id="ideaName" placeholder="Example: Am descending hook">
+
+    <label for="melody">Melody notes</label>
+    <textarea id="melody" placeholder="A - C - E - G - E - C - B - A"></textarea>
+    <p class="small">Use spaces, commas, or dashes. Examples: A C E G or A - C - E - G.</p>
+
+    <div class="grid three">
+      <button type="button" id="transposeBtn">Transpose</button>
+      <button type="button" id="sampleBtn" class="secondary">Load test melody</button>
+      <button type="button" id="saveBtn" class="secondary">Save idea</button>
+    </div>
+    <div class="grid two">
+      <button type="button" id="copyBtn" class="dark">Copy output</button>
+      <button type="button" id="clearBtn" class="dark">Clear</button>
+    </div>
+    <div id="error" class="error"></div>
+  </div>
+
+  <div class="card">
+    <h2>Transposed melody</h2>
+    <div id="output" class="output">Your transposed notes will appear here.</div>
+    <div id="debug" class="debug"></div>
+  </div>
+
+  <div class="card">
+    <h2>Guitar fretboard</h2>
+    <p class="small">Shows every place to play the transposed melody notes on standard tuning, frets 0–12.</p>
+    <div id="noteChips"></div>
+    <div class="fretWrap"><div id="fretboard" class="fretboard"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Saved melodic ideas</h2>
+    <p class="small">Saved ideas stay on this device/browser using local storage.</p>
+    <div id="savedList"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  var noteMap = {"C":0,"B#":0,"C#":1,"DB":1,"D":2,"D#":3,"EB":3,"E":4,"FB":4,"F":5,"E#":5,"F#":6,"GB":6,"G":7,"G#":8,"AB":8,"A":9,"A#":10,"BB":10,"B":11,"CB":11};
+  var sharpNames = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+  var flatNames = ["C","Db","D","Eb","E","F","Gb","G","Ab","A","Bb","B"];
+  var strings = [{name:"high E",open:4},{name:"B",open:11},{name:"G",open:7},{name:"D",open:2},{name:"A",open:9},{name:"low E",open:4}];
+
+  function el(id) { return document.getElementById(id); }
+
+  function init() {
+    el("status").textContent = "JavaScript status: running";
+    el("fromKey").value = "C";
+    el("toKey").value = "D";
+    attachEvents();
+    updateChords();
+    updateActiveButtons();
+    renderFretboard([]);
+    renderSavedIdeas();
+  }
+
+  function attachEvents() {
+    el("transposeBtn").addEventListener("click", transpose);
+    el("sampleBtn").addEventListener("click", loadSample);
+    el("saveBtn").addEventListener("click", saveIdea);
+    el("copyBtn").addEventListener("click", copyOutput);
+    el("clearBtn").addEventListener("click", clearAll);
+    el("fromKey").addEventListener("change", transposeIfReady);
+    el("toKey").addEventListener("change", function() { updateActiveButtons(); transposeIfReady(); });
+    el("quality").addEventListener("change", function() { updateChords(); transposeIfReady(); });
+    el("chord").addEventListener("change", transposeIfReady);
+    el("melody").addEventListener("input", transposeIfReady);
+
+    var buttons = document.querySelectorAll(".keyBtn");
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener("click", function() {
+        el("toKey").value = this.getAttribute("data-target");
+        updateActiveButtons();
+        transposeIfReady();
+      });
+    }
+  }
+
+  function updateChords() {
+    var list = el("quality").value === "minor" ? ["i","ii°","III","iv","v","VI","VII"] : ["I","ii","iii","IV","V","vi","vii°"];
+    el("chord").innerHTML = "";
+    for (var i = 0; i < list.length; i++) {
+      var option = document.createElement("option");
+      option.value = list[i];
+      option.textContent = list[i];
+      el("chord").appendChild(option);
+    }
+  }
+
+  function updateActiveButtons() {
+    var target = el("toKey").value;
+    var buttons = document.querySelectorAll(".keyBtn");
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].getAttribute("data-target") === target) buttons[i].classList.add("active");
+      else buttons[i].classList.remove("active");
+    }
+  }
+
+  function transposeIfReady() { if (el("melody").value.trim().length > 0) transpose(); }
+  function useFlats(key) { return ["F","Bb","Eb","Ab","Db","Gb"].indexOf(key) >= 0; }
+
+  function splitInput(raw) {
+    return raw.replace(/,/g, " ").replace(/—/g, " ").replace(/–/g, " ").replace(/-/g, " ").split(/\s+/).filter(function(x) { return x.trim().length > 0; });
+  }
+
+  function parseNote(token) {
+    var t = token.trim().replace("♭","b").replace("♯","#");
+    var m = t.match(/^([A-Ga-g])([#bB]?)([0-9]*)$/);
+    if (!m) return null;
+    var name = (m[1].toUpperCase() + (m[2] || "")).toUpperCase();
+    var octave = m[3] || "";
+    if (noteMap[name] === undefined) return null;
+    return {num: noteMap[name], octave: octave};
+  }
+
+  function transpose() {
+    el("error").textContent = "";
+    var raw = el("melody").value.trim();
+    if (!raw) { el("output").textContent = "Enter a melody first."; renderFretboard([]); return []; }
+
+    var from = el("fromKey").value;
+    var to = el("toKey").value;
+    var fromNum = noteMap[from.toUpperCase()];
+    var toNum = noteMap[to.toUpperCase()];
+    if (fromNum === undefined || toNum === undefined) { el("error").textContent = "Could not read one of the selected keys."; return []; }
+
+    var interval = toNum - fromNum;
+    var names = useFlats(to) ? flatNames : sharpNames;
+    var tokens = splitInput(raw);
+    var converted = [];
+    var convertedNums = [];
+    var bad = [];
+
+    for (var i = 0; i < tokens.length; i++) {
+      var parsed = parseNote(tokens[i]);
+      if (!parsed) bad.push(tokens[i]);
+      else {
+        var newNum = (parsed.num + interval) % 12;
+        if (newNum < 0) newNum += 12;
+        converted.push(names[newNum] + parsed.octave);
+        convertedNums.push(newNum);
+      }
+    }
+
+    el("output").textContent = converted.length > 0 ? converted.join(" - ") : "No valid notes found.";
+    if (bad.length > 0) el("error").textContent = "Could not read: " + bad.join(", ");
+    el("debug").textContent = "Read: " + tokens.join(", ") + " | " + from + " to " + to + " | interval: " + interval + " semitones | chord label: " + el("chord").value;
+    renderFretboard(convertedNums);
+    return converted;
+  }
+
+  function uniqueNums(nums) {
+    var seen = {};
+    var out = [];
+    for (var i = 0; i < nums.length; i++) {
+      if (!seen[nums[i]]) { seen[nums[i]] = true; out.push(nums[i]); }
+    }
+    return out;
+  }
+
+  function renderFretboard(noteNums) {
+    var unique = uniqueNums(noteNums || []);
+    var target = {};
+    for (var i = 0; i < unique.length; i++) target[unique[i]] = true;
+    var names = useFlats(el("toKey").value) ? flatNames : sharpNames;
+
+    var chips = "";
+    for (var c = 0; c < unique.length; c++) chips += '<span class="noteChip">' + names[unique[c]] + '</span>';
+    el("noteChips").innerHTML = chips || '<p class="small">Enter a melody to see note positions.</p>';
+
+    var html = '<div class="stringRow"><div class="stringName header">String</div>';
+    for (var f = 0; f <= 12; f++) html += '<div class="fret header">' + f + '</div>';
+    html += '</div>';
+
+    for (var s = 0; s < strings.length; s++) {
+      html += '<div class="stringRow"><div class="stringName">' + strings[s].name + '</div>';
+      for (var fret = 0; fret <= 12; fret++) {
+        var noteNum = (strings[s].open + fret) % 12;
+        if (target[noteNum]) html += '<div class="fret hit">' + names[noteNum] + '</div>';
+        else html += '<div class="fret"></div>';
+      }
+      html += '</div>';
+    }
+    el("fretboard").innerHTML = html;
+  }
+
+  function getSavedIdeas() {
+    try { return JSON.parse(localStorage.getItem("melodyTransposerSavedIdeas") || "[]"); }
+    catch(e) { return []; }
+  }
+
+  function setSavedIdeas(items) { localStorage.setItem("melodyTransposerSavedIdeas", JSON.stringify(items)); }
+
+  function saveIdea() {
+    var converted = transpose();
+    if (!converted || converted.length === 0) { el("error").textContent = "Enter a valid melody before saving."; return; }
+
+    var name = el("ideaName").value.trim() || "Untitled idea";
+    var idea = {
+      id: Date.now(),
+      name: name,
+      fromKey: el("fromKey").value,
+      toKey: el("toKey").value,
+      quality: el("quality").value,
+      chord: el("chord").value,
+      originalMelody: el("melody").value.trim(),
+      transposedMelody: converted.join(" - ")
+    };
+
+    var items = getSavedIdeas();
+    items.unshift(idea);
+    setSavedIdeas(items);
+    renderSavedIdeas();
+    el("error").textContent = "";
+  }
+
+  function renderSavedIdeas() {
+    var items = getSavedIdeas();
+    if (items.length === 0) { el("savedList").innerHTML = '<p class="small">No saved ideas yet.</p>'; return; }
+
+    var html = "";
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i];
+      html += '<div class="savedItem">';
+      html += '<div class="savedTitle">' + escapeHTML(item.name) + '</div>';
+      html += '<div class="savedMeta">' + escapeHTML(item.fromKey + " " + item.quality + " / " + item.chord + " → " + item.toKey) + '</div>';
+      html += '<div class="savedMelody"><b>Original:</b> ' + escapeHTML(item.originalMelody) + '</div>';
+      html += '<div class="savedMelody"><b>Transposed:</b> ' + escapeHTML(item.transposedMelody) + '</div>';
+      html += '<div class="savedActions">';
+      html += '<button type="button" class="dark" data-load="' + item.id + '">Load</button>';
+      html += '<button type="button" class="danger" data-delete="' + item.id + '">Delete</button>';
+      html += '</div></div>';
+    }
+    el("savedList").innerHTML = html;
+
+    var loadButtons = document.querySelectorAll("[data-load]");
+    for (var l = 0; l < loadButtons.length; l++) loadButtons[l].addEventListener("click", function() { loadIdea(this.getAttribute("data-load")); });
+    var deleteButtons = document.querySelectorAll("[data-delete]");
+    for (var d = 0; d < deleteButtons.length; d++) deleteButtons[d].addEventListener("click", function() { deleteIdea(this.getAttribute("data-delete")); });
+  }
+
+  function loadIdea(id) {
+    var items = getSavedIdeas();
+    for (var i = 0; i < items.length; i++) {
+      if (String(items[i].id) === String(id)) {
+        var item = items[i];
+        el("ideaName").value = item.name;
+        el("fromKey").value = item.fromKey;
+        el("toKey").value = item.toKey;
+        el("quality").value = item.quality;
+        updateChords();
+        el("chord").value = item.chord;
+        el("melody").value = item.originalMelody;
+        updateActiveButtons();
+        transpose();
+        window.scrollTo({top: 0, behavior: "smooth"});
+        return;
+      }
+    }
+  }
+
+  function deleteIdea(id) {
+    var items = getSavedIdeas().filter(function(item) { return String(item.id) !== String(id); });
+    setSavedIdeas(items);
+    renderSavedIdeas();
+  }
+
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, function(m) {
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#039;"}[m];
+    });
+  }
+
+  function loadSample() {
+    el("ideaName").value = "C major / Am idea";
+    el("fromKey").value = "C";
+    el("toKey").value = "D";
+    el("quality").value = "major";
+    updateChords();
+    el("chord").value = "vi";
+    el("melody").value = "A - C - E - G - E - C - B - A";
+    updateActiveButtons();
+    transpose();
+  }
+
+  function copyOutput() {
+    var text = el("output").textContent;
+    if (navigator.clipboard && text) navigator.clipboard.writeText(text);
+    else el("error").textContent = "Copy is not available here. You can manually select the output.";
+  }
+
+  function clearAll() {
+    el("ideaName").value = "";
+    el("melody").value = "";
+    el("output").textContent = "Your transposed notes will appear here.";
+    el("error").textContent = "";
+    el("debug").textContent = "";
+    renderFretboard([]);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() { navigator.serviceWorker.register('./service-worker.js'); });
+}
+</script>
+</body>
+</html>
